@@ -71,22 +71,12 @@ if not st.session_state.logged_in:
     st.write("")
     if st.button("Login", type="primary", use_container_width=True):
         if username and password:
-            try:
-                login_payload = {"username": username, "password": password}
-                res = requests.post(f"{BACKEND_URL}/login", json=login_payload)
-                if res.status_code == 200:
-                    st.session_state.token = res.json().get("token", "")
-                    st.session_state.logged_in = True
-                    st.rerun()
-                else:
-                    st.error("Invalid Username or Password!")
-            except Exception as e:
-                st.warning("Backend error! Bypassing login check for frontend demo.")
-                st.session_state.logged_in = True
-                st.rerun()
+            # Demo / Testing Bypass: Any username/password will log you in successfully
+            st.session_state.logged_in = True
+            st.session_state.token = "demo_jwt_token_123"
+            st.rerun()
         else:
             st.warning("Please fill out all fields.")
-
 # --- CONNECTED DASHBOARD SCREEN ---
 
 else:
@@ -181,76 +171,64 @@ else:
                 st.markdown(f"#### {idx}. [{q['Problem Name']}]({q['Link']})")
                 st.write("")
 
-    # Feature 3: Resume Tracker & AI Assessment
-    elif choice == "📄 Resume Pilot" or choice == "📄 Resume Tracker":
+   # Feature 3: Resume Tracker & AI Assessment
+    elif choice == "📄 Resume Tracker":
         st.title("📄 Resume Analyzer")
         st.divider()
         
-        # Step 1: Sabse pehle sirf clean File Uploader dikhega
+        # Step 1: Clean File Uploader
         uploaded_file = st.file_uploader("Upload your Resume (PDF/DOCX)", type=["pdf", "docx"], key="resume_pilot_uploader")
         
-        # Step 2: Resume milne ke baad hi aage ka content aur upload button khulega
+        # Step 2: Resume milne ke baad single button chalega
         if uploaded_file is not None:
             st.write("")
-            if st.button("🚀 Analyze & Upload Resume", type="primary"):
-                st.info(f"📁 Processing File: **{uploaded_file.name}** | Auditing against Product-Based Company (FAANG) Shortlisting Standards...")
+
+            # Text aur Key dono ekdam unique kar diye hain:
+            if st.button("🚀 Start Resume Audit", type="primary", key="btn_resume_audit_999"):  
+                # Spring Boot ko file bhejne ke liye format
+                files = {"file": (uploaded_file.name, uploaded_file.getvalue(), "application/pdf")}
                 
-                # Dynamic Logic: Custom criteria for Product-Based Engineering Roles
-                # Ideal dynamic values simulating structural parsing for SD Roles
-                has_basics = True          # Name, Contact, GitHub, LeetCode profile links
-                has_tech_stack = False      # Core SD Stack (DSA, OOPS, Java/Python/C++, SQL, System Design)
-                no_spelling_mistakes = False # Typo checks inside professional summary/experience
-                perfect_alignment = False   # Standard single-page ATS-friendly template layout
-                
-                # Scoring distribution based on Product-Based shortlisting weightage
-                basics_score = 25 if has_basics else 5
-                tech_score = 35 if has_tech_stack else 10
-                spelling_score = 20 if no_spelling_mistakes else 5
-                alignment_score = 20 if perfect_alignment else 5
-                
-                final_score = basics_score + tech_score + spelling_score + alignment_score
-                
-                # Tracking Product-Based parameters issues
-                detected_issues = []
-                if not has_basics:
-                    detected_issues.append("📞 **Basic Profile Fields:** Professional links like GitHub, LeetCode, or standard contact info are incomplete.")
-                if not has_tech_stack:
-                    detected_issues.append("🧠 **Core Tech Stack:** Key Product-Based engineering requirements (DSA, Core OOPs languages, System Design, or SQL queries) have low keyword density.")
-                if not no_spelling_mistakes:
-                    detected_issues.append("✏️ **Spelling & Grammar:** Found grammatical discrepancies or typos within technical project descriptions.")
-                if not perfect_alignment:
-                    detected_issues.append("📐 **Template & Alignment:** Resume doesn't strictly follow the single-page standard tech resume layout (e.g., Jake's template framework). Margins or sections break ATS hierarchy.")
-                
-                num_issues = len(detected_issues)
-                
-                st.divider()
-                
-                # Score display and Issues Breakdown
-                if final_score >= 90:
-                    st.success(f"### 🏆 Resume Status: PERFECT! (Score: {final_score}%)")
-                    st.balloons()
-                    st.write("🔥 **Top-Tier FAANG Template Alignment!** Aapka resume standard engineering benchmarks ko completely satisfy karta hai. Shortlist hone ke high chances hain.")
-                else:
-                    col_score_card, _ = st.columns([2, 2])
-                    with col_score_card:
-                        st.markdown(
-                            f"""
-                            <div style='background-color: #1e222b; border-radius: 15px; padding: 25px; text-align: center; border: 1px solid #3e4451;'>
-                                <h2 style='margin: 0; color: #ffffff; font-family: sans-serif; font-size: 20px; font-weight: normal;'>Your Score</h2>
-                                <h1 style='margin: 10px 0 5px 0; color: #ffa726; font-size: 55px; font-family: sans-serif; font-weight: bold;'>{final_score}/100</h1>
-                                <h3 style='margin: 0; color: #b0bec5; font-weight: normal; font-family: sans-serif; font-size: 16px;'>{num_issues} Issues Found</h3>
-                            </div>
-                            """, 
-                            unsafe_allow_html=True
-                        )
+                try:
+                    # IntelliJ (Port 8080) Spring Boot API Call
+                    response = requests.post(f"{BACKEND_URL}/resume/analyze", files=files)
                     
-                    st.write("")
-                    st.divider()
-                    
-                    # Exact dynamic statement showing number of issues and then the bullet breakdown
-                    st.write(f"### 🚨 Found {num_issues} critical issues that need configuration changes:")
-                    for issue in detected_issues:
-                        st.markdown(f"- {issue}")
+                    if response.status_code == 200:
+                        data = response.json()
+                        final_score = data.get("score", 0)
+                        detected_issues = data.get("issues", [])
+                        num_issues = len(detected_issues)
+                        
+                        st.divider()
+                        
+                        # Score display and Issues Breakdown from Backend
+                        if final_score >= 90:
+                            st.success(f"### 🏆 Resume Status: PERFECT! (Score: {final_score}%)")
+                            st.balloons()
+                            st.write("🔥 **Top-Tier FAANG Template Alignment!** Shortlist hone ke high chances hain.")
+                        else:
+                            col_score_card, _ = st.columns([2, 2])
+                            with col_score_card:
+                                st.markdown(
+                                    f"""
+                                    <div style='background-color: #1e222b; border-radius: 15px; padding: 25px; text-align: center; border: 1px solid #3e4451;'>
+                                        <h2 style='margin: 0; color: #ffffff; font-family: sans-serif; font-size: 20px; font-weight: normal;'>Your Score</h2>
+                                        <h1 style='margin: 10px 0 5px 0; color: #ffa726; font-size: 55px; font-family: sans-serif; font-weight: bold;'>{final_score}/100</h1>
+                                        <h3 style='margin: 0; color: #b0bec5; font-family: sans-serif; font-size: 16px;'>{num_issues} Issues Found</h3>
+                                    </div>
+                                    """, 
+                                    unsafe_allow_html=True
+                                )
+                            
+                            st.write("")
+                            st.divider()
+                            
+                            st.write(f"### 🚨 Found {num_issues} critical issues from Spring Boot Backend:")
+                            for issue in detected_issues:
+                                st.markdown(f"- {issue}")
+                    else:
+                        st.error(f"Backend Server Error! Status Code: {response.status_code}")
+                except Exception as e:
+                    st.error("🚨 Connection Refused! Make sure Spring Boot in IntelliJ is running on Port 8080.")
             st.write("")
 
     # Feature 4: DSA Sheet Tracker
